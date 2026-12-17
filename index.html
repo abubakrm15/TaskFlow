@@ -1,0 +1,289 @@
+
+<!DOCTYPE html>
+<html lang="uz" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080d0a">
+  <title>TASKFLOW — Project Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="shortcut icon" href="favicon.png" type="image/x-icon">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <div class="preloader" id="preloader">
+    <div class="loader-content">
+      <div class="loader-icon"><img src="favicon.svg" alt=""></div>
+      <div class="brand loader-brand">TASK<em>Flow</em></div>
+      <div class="loader-track"><span class="loader-progress" id="loaderProgress"></span></div>
+      <span class="loader-label" id="loaderLabel">Loading workspace</span>
+      <span class="loader-percent" id="loaderPercent">0%</span>
+    </div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-area">
+        <a href="#" class="brand">TASK<em>Flow</em></a>
+        <span class="brand-divider"></span>
+        <input class="board-title" id="boardTitle" maxlength="50" aria-label="Board name">
+      </div>
+
+      <div class="header-actions">
+        <label class="search-box desktop-search">
+          <span>⌕</span>
+          <input type="search" id="searchInput" placeholder="Search tasks...">
+        </label>
+
+        <div class="filter-group desktop-filters">
+          <button class="filter-button active" data-priority="ALL">All</button>
+          <button class="filter-button" data-priority="Yuqori">High</button>
+          <button class="filter-button" data-priority="O'rta">Medium</button>
+          <button class="filter-button" data-priority="Past">Low</button>
+        </div>
+
+        <button class="button button-soft" id="addColumnButton">+ Column</button>
+        <button class="button button-soft saved-button" id="boardsButton">
+          Boards <span class="saved-count" id="savedCount">0</span>
+        </button>
+        <button class="icon-button" id="settingsButton" aria-label="Settings">⚙</button>
+        <button class="button button-primary" id="addTaskButton">+ New task</button>
+      </div>
+
+      <div class="mobile-toolbar">
+        <label class="search-box">
+          <span>⌕</span>
+          <input type="search" id="mobileSearchInput" placeholder="Search tasks...">
+        </label>
+        <select id="mobilePriority">
+          <option value="ALL">All priorities</option>
+          <option value="Yuqori">High</option>
+          <option value="O'rta">Medium</option>
+          <option value="Past">Low</option>
+        </select>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <div class="workspace-heading">
+        <div>
+          <span class="eyebrow">WORKSPACE / PROJECTS</span>
+          <h1>Project board<span>.</span></h1>
+          <p>Manage your work and keep everything moving.</p>
+        </div>
+        <div class="workspace-stats">
+          <div class="stat-item">
+            <span class="stat-value" id="totalTasks">0</span>
+            <span class="stat-label">Total tasks</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-value" id="completedTasks">0</span>
+            <span class="stat-label">Completed</span>
+          </div>
+        </div>
+      </div>
+
+      <section class="board" id="kanbanBoard"></section>
+    </main>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <div class="modal-overlay" id="cardModal">
+    <section class="modal modal-large">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">TASK DETAILS</span>
+          <h2 id="cardModalHeading">Create task</h2>
+        </div>
+        <button class="close-button" data-close="cardModal">×</button>
+      </div>
+
+      <form id="cardForm">
+        <input type="hidden" id="cardId">
+
+        <label class="field">
+          <span>Task title</span>
+          <input type="text" id="cardTitle" maxlength="100" required placeholder="Enter task title">
+        </label>
+
+        <label class="field">
+          <span>Description</span>
+          <textarea id="cardDescription" rows="3" maxlength="500" placeholder="Add more details..."></textarea>
+        </label>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>Column</span>
+            <select id="cardColumn"></select>
+          </label>
+          <label class="field">
+            <span>Priority</span>
+            <select id="cardPriority">
+              <option value="Past">Low</option>
+              <option value="O'rta" selected>Medium</option>
+              <option value="Yuqori">High</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Tag</span>
+            <input type="text" id="cardTag" maxlength="24" placeholder="Design, Development...">
+          </label>
+          <label class="field">
+            <span>Due date</span>
+            <input type="date" id="cardDate">
+          </label>
+        </div>
+
+        <div class="subtasks-panel">
+          <div class="subtasks-heading">
+            <span>Subtasks</span>
+            <span id="subtaskCounter">0/0</span>
+          </div>
+          <div class="subtask-list" id="subtaskList"></div>
+          <div class="subtask-input-row">
+            <input type="text" id="newSubtask" maxlength="80" placeholder="Add a subtask...">
+            <button type="button" class="button button-soft" id="addSubtaskButton">Add</button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="button button-danger hidden" id="deleteCardButton">Delete task</button>
+          <div class="footer-actions">
+            <button type="button" class="button button-soft" data-close="cardModal">Cancel</button>
+            <button type="submit" class="button button-primary">Save task</button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div class="modal-overlay" id="columnModal">
+    <section class="modal modal-small">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">BOARD SETTINGS</span>
+          <h2 id="columnModalHeading">Create column</h2>
+        </div>
+        <button class="close-button" data-close="columnModal">×</button>
+      </div>
+
+      <form id="columnForm">
+        <input type="hidden" id="columnId">
+
+        <label class="field">
+          <span>Column name</span>
+          <input type="text" id="columnTitle" maxlength="35" required placeholder="Enter column name">
+        </label>
+
+        <div class="field">
+          <span>Accent color</span>
+          <div class="color-picker" id="colorPicker">
+            <button type="button" class="color-option selected" data-color="green" aria-label="Green"></button>
+            <button type="button" class="color-option" data-color="gold" aria-label="Gold"></button>
+            <button type="button" class="color-option" data-color="orange" aria-label="Orange"></button>
+            <button type="button" class="color-option" data-color="blue" aria-label="Blue"></button>
+            <button type="button" class="color-option" data-color="purple" aria-label="Purple"></button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="button button-danger hidden" id="deleteColumnButton">Delete column</button>
+          <div class="footer-actions">
+            <button type="button" class="button button-soft" data-close="columnModal">Cancel</button>
+            <button type="submit" class="button button-primary">Save column</button>
+          </div>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  <div class="modal-overlay" id="boardsModal">
+    <section class="modal modal-medium">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">YOUR WORKSPACES</span>
+          <h2>Saved boards</h2>
+        </div>
+        <button class="close-button" data-close="boardsModal">×</button>
+      </div>
+
+      <div class="board-actions">
+        <button class="button button-primary" id="saveBoardButton">Save current board</button>
+        <button class="button button-soft" id="newBoardButton">New board</button>
+      </div>
+
+      <div class="saved-board-list" id="savedBoardList"></div>
+    </section>
+  </div>
+
+  <div class="modal-overlay" id="settingsModal">
+    <section class="modal modal-small">
+      <div class="modal-header">
+        <div>
+          <span class="eyebrow">PREFERENCES</span>
+          <h2>Appearance</h2>
+        </div>
+        <button class="close-button" data-close="settingsModal">×</button>
+      </div>
+
+      <div class="theme-options">
+        <button class="theme-option" data-theme-choice="dark">
+          <span class="theme-preview dark-preview"></span>
+          <span>Dark mode</span>
+          <span class="theme-check">✓</span>
+        </button>
+        <button class="theme-option" data-theme-choice="light">
+          <span class="theme-preview light-preview"></span>
+          <span>Light mode</span>
+          <span class="theme-check">✓</span>
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <template id="columnTemplate">
+    <section class="kanban-column">
+      <div class="column-header">
+        <div class="column-heading">
+          <span class="column-indicator"></span>
+          <h2 class="column-name"></h2>
+          <span class="column-count">0</span>
+        </div>
+        <button class="column-menu" data-action="edit-column" aria-label="Edit column">•••</button>
+      </div>
+      <div class="column-cards"></div>
+      <button class="add-card-button" data-action="add-card">+ Add task</button>
+    </section>
+  </template>
+
+  <template id="taskTemplate">
+    <article class="task-card" draggable="true">
+      <div class="task-topline">
+        <span class="priority-badge"></span>
+        <span class="task-tag"></span>
+      </div>
+      <h3 class="task-title"></h3>
+      <p class="task-description"></p>
+      <div class="task-bottom">
+        <span class="task-subtasks"></span>
+        <span class="task-date"></span>
+      </div>
+    </article>
+  </template>
+
+  <template id="subtaskTemplate">
+    <div class="subtask-item">
+      <label class="subtask-label">
+        <input type="checkbox">
+        <span class="subtask-text"></span>
+      </label>
+      <button type="button" class="subtask-delete">×</button>
+    </div>
+  </template>
+  <script src="script.js" module></script>
+</body>
+</html>
