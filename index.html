@@ -1,289 +1,511 @@
-
 <!DOCTYPE html>
-<html lang="uz" data-theme="dark">
+<html lang="en" data-theme="dark">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#080d0a">
-  <title>TASKFLOW — Project Management</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="shortcut icon" href="favicon.png" type="image/x-icon">
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskFlow — Advanced Task Manager</title>
+  <meta name="description" content="TaskFlow helps you organize tasks, manage priorities, and stay focused with a clean task management dashboard." />
+  <meta name="keywords" content="TaskFlow, task manager, productivity, kanban, task tracking, project organization" />
+  <meta name="author" content="TaskFlow" />
+  <meta name="theme-color" content="#080D0B" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="TaskFlow — Advanced Task Manager" />
+  <meta property="og:description" content="Plan your day, organize your tasks, and achieve more with TaskFlow." />
+  <meta property="og:image" content="https://dummyimage.com/1200x630/080d0b/5be58a.png&text=TaskFlow" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="TaskFlow — Advanced Task Manager" />
+  <meta name="twitter:description" content="Plan your day, organize your tasks, and achieve more with TaskFlow." />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 
-  <div class="preloader" id="preloader">
-    <div class="loader-content">
-      <div class="loader-icon"><img src="favicon.svg" alt=""></div>
-      <div class="brand loader-brand">TASK<em>Flow</em></div>
-      <div class="loader-track"><span class="loader-progress" id="loaderProgress"></span></div>
-      <span class="loader-label" id="loaderLabel">Loading workspace</span>
-      <span class="loader-percent" id="loaderPercent">0%</span>
-    </div>
-  </div>
+<div class="sidebar-overlay" id="sidebarOverlay"></div>
 
   <div class="app-shell">
-    <header class="topbar">
-      <div class="brand-area">
-        <a href="#" class="brand">TASK<em>Flow</em></a>
-        <span class="brand-divider"></span>
-        <input class="board-title" id="boardTitle" maxlength="50" aria-label="Board name">
-      </div>
-
-      <div class="header-actions">
-        <label class="search-box desktop-search">
-          <span>⌕</span>
-          <input type="search" id="searchInput" placeholder="Search tasks...">
-        </label>
-
-        <div class="filter-group desktop-filters">
-          <button class="filter-button active" data-priority="ALL">All</button>
-          <button class="filter-button" data-priority="Yuqori">High</button>
-          <button class="filter-button" data-priority="O'rta">Medium</button>
-          <button class="filter-button" data-priority="Past">Low</button>
+<aside class="sidebar" id="sidebar">
+      <div class="sidebar-top">
+        <div class="brand">
+          <a href="#" class="brand-left" data-nav="dashboard">
+            <div class="brand-icon">
+              <i data-lucide="check" style="width:22px;height:22px;stroke-width:3;"></i>
+            </div>
+            <span class="brand-name">TaskFlow</span>
+            <span class="brand-badge">PRO</span>
+          </a>
+          <button class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close sidebar">
+            <i data-lucide="x" style="width:18px;height:18px;"></i>
+          </button>
         </div>
 
-        <button class="button button-soft" id="addColumnButton">+ Column</button>
-        <button class="button button-soft saved-button" id="boardsButton">
-          Boards <span class="saved-count" id="savedCount">0</span>
-        </button>
-        <button class="icon-button" id="settingsButton" aria-label="Settings">⚙</button>
-        <button class="button button-primary" id="addTaskButton">+ New task</button>
-      </div>
-
-      <div class="mobile-toolbar">
-        <label class="search-box">
-          <span>⌕</span>
-          <input type="search" id="mobileSearchInput" placeholder="Search tasks...">
-        </label>
-        <select id="mobilePriority">
-          <option value="ALL">All priorities</option>
-          <option value="Yuqori">High</option>
-          <option value="O'rta">Medium</option>
-          <option value="Past">Low</option>
-        </select>
-      </div>
-    </header>
-
-    <main class="workspace">
-      <div class="workspace-heading">
         <div>
-          <span class="eyebrow">WORKSPACE / PROJECTS</span>
-          <h1>Project board<span>.</span></h1>
-          <p>Manage your work and keep everything moving.</p>
-        </div>
-        <div class="workspace-stats">
-          <div class="stat-item">
-            <span class="stat-value" id="totalTasks">0</span>
-            <span class="stat-label">Total tasks</span>
-          </div>
-          <div class="stat-item">
-            <span class="stat-value" id="completedTasks">0</span>
-            <span class="stat-label">Completed</span>
-          </div>
+          <div class="nav-group-label">Workspace</div>
+          <ul class="nav-list" id="navList">
+            <li class="nav-item active" data-nav="dashboard">
+              <div class="nav-item-left">
+                <i data-lucide="layout-dashboard"></i>
+                <span>Dashboard</span>
+              </div>
+            </li>
+            <li class="nav-item" data-nav="my-tasks">
+              <div class="nav-item-left">
+                <i data-lucide="check-square"></i>
+                <span>My Tasks</span>
+              </div>
+              <span class="nav-pill" id="navTaskCount">0</span>
+            </li>
+            <li class="nav-item" data-nav="profile">
+              <div class="nav-item-left">
+                <i data-lucide="user"></i>
+                <span>Profile</span>
+              </div>
+            </li>
+          </ul>
         </div>
       </div>
 
-      <section class="board" id="kanbanBoard"></section>
-    </main>
-  </div>
-
-  <div class="toast-container" id="toastContainer"></div>
-
-  <div class="modal-overlay" id="cardModal">
-    <section class="modal modal-large">
-      <div class="modal-header">
-        <div>
-          <span class="eyebrow">TASK DETAILS</span>
-          <h2 id="cardModalHeading">Create task</h2>
-        </div>
-        <button class="close-button" data-close="cardModal">×</button>
-      </div>
-
-      <form id="cardForm">
-        <input type="hidden" id="cardId">
-
-        <label class="field">
-          <span>Task title</span>
-          <input type="text" id="cardTitle" maxlength="100" required placeholder="Enter task title">
-        </label>
-
-        <label class="field">
-          <span>Description</span>
-          <textarea id="cardDescription" rows="3" maxlength="500" placeholder="Add more details..."></textarea>
-        </label>
-
-        <div class="form-grid">
-          <label class="field">
-            <span>Column</span>
-            <select id="cardColumn"></select>
-          </label>
-          <label class="field">
-            <span>Priority</span>
-            <select id="cardPriority">
-              <option value="Past">Low</option>
-              <option value="O'rta" selected>Medium</option>
-              <option value="Yuqori">High</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Tag</span>
-            <input type="text" id="cardTag" maxlength="24" placeholder="Design, Development...">
-          </label>
-          <label class="field">
-            <span>Due date</span>
-            <input type="date" id="cardDate">
-          </label>
-        </div>
-
-        <div class="subtasks-panel">
-          <div class="subtasks-heading">
-            <span>Subtasks</span>
-            <span id="subtaskCounter">0/0</span>
+      <div class="sidebar-bottom">
+        <div class="upgrade-card">
+          <div class="upgrade-top">
+            <div class="upgrade-icon">
+              <i data-lucide="sparkles" style="width:15px;height:15px;"></i>
+            </div>
+            <div class="upgrade-title">Upgrade to Pro</div>
           </div>
-          <div class="subtask-list" id="subtaskList"></div>
-          <div class="subtask-input-row">
-            <input type="text" id="newSubtask" maxlength="80" placeholder="Add a subtask...">
-            <button type="button" class="button button-soft" id="addSubtaskButton">Add</button>
+          <p class="upgrade-desc">Unlock AI sprint planning, unlimited workspaces, and automated analytics.</p>
+          <button class="upgrade-btn" id="upgradeBtn">
+            <i data-lucide="zap" style="width:14px;height:14px;"></i>
+            <span>Upgrade Now</span>
+          </button>
+        </div>
+
+        <div class="user-card" data-nav="profile">
+          <div class="user-info">
+            <div class="user-avatar">AM</div>
+            <div class="user-meta">
+              <div class="user-name">Abubakr Mirzaev</div>
+              <div class="user-plan">
+                <span class="plan-dot"></span>
+                <span>Free Plan</span>
+              </div>
+            </div>
+          </div>
+          <i data-lucide="chevrons-up-down" style="width:16px;height:16px;color:var(--text-secondary);"></i>
+        </div>
+      </div>
+    </aside>
+<div class="main-wrapper">
+<header class="topbar">
+        <div class="topbar-left">
+          <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu">
+            <i data-lucide="menu" style="width:20px;height:20px;"></i>
+          </button>
+          <div class="search-box">
+            <i data-lucide="search"></i>
+            <input type="text" id="globalSearchInput" class="search-input" placeholder="Search tasks, categories, or notes..." />
+            <span class="search-shortcut">/</span>
           </div>
         </div>
 
-        <div class="modal-footer">
-          <button type="button" class="button button-danger hidden" id="deleteCardButton">Delete task</button>
-          <div class="footer-actions">
-            <button type="button" class="button button-soft" data-close="cardModal">Cancel</button>
-            <button type="submit" class="button button-primary">Save task</button>
+        <div class="topbar-right">
+          <div style="position:relative;">
+            <button class="icon-btn" id="notifBtn" aria-label="Notifications">
+              <i data-lucide="bell" style="width:19px;height:19px;"></i>
+              <span class="notif-dot" id="notifDot"></span>
+            </button>
+            <div class="notif-popover" id="notifPopover">
+              <div class="notif-header">
+                <h4>Notifications</h4>
+                <button id="clearNotifBtn" style="background:none;border:none;color:var(--accent);font-size:0.76rem;font-weight:600;cursor:pointer;">Mark read</button>
+              </div>
+              <div class="notif-list">
+                <div class="notif-item">
+                  <div class="notif-item-dot"></div>
+                  <div>
+                    <p><strong>Prepare for UzCombinator</strong> is marked as High Priority.</p>
+                    <span>Due soon • High Priority</span>
+                  </div>
+                </div>
+                <div class="notif-item">
+                  <div class="notif-item-dot"></div>
+                  <div>
+                    <p>7 tasks completed this week. Keep up the momentum!</p>
+                    <span>Workspace Insights</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
+
+          <button class="btn-primary" id="newTaskTopBtn">
+            <i data-lucide="plus" style="width:18px;height:18px;stroke-width:2.6;"></i>
+            <span>New Task</span>
+          </button>
         </div>
-      </form>
-    </section>
-  </div>
+      </header>
+<main class="content-container">
+<section class="view-section active" id="view-dashboard">
+<div class="hero-card">
+            <div>
+              <div class="hero-badge">
+                <i data-lucide="activity" style="width:14px;height:14px;"></i>
+                <span>Productivity Command Center</span>
+              </div>
+              <h1 class="hero-title">Advanced Task Manager</h1>
+              <p class="hero-subtitle">Plan your day, organize your tasks, and achieve more!</p>
 
-  <div class="modal-overlay" id="columnModal">
-    <section class="modal modal-small">
-      <div class="modal-header">
-        <div>
-          <span class="eyebrow">BOARD SETTINGS</span>
-          <h2 id="columnModalHeading">Create column</h2>
-        </div>
-        <button class="close-button" data-close="columnModal">×</button>
-      </div>
+              <div class="stats-grid">
+                <div class="stat-card" style="--stat-bg:rgba(91,229,138,0.14);--stat-color:#5BE58A;--stat-glow:rgba(91,229,138,0.28);">
+                  <div class="stat-icon"><i data-lucide="layers" style="width:18px;height:18px;"></i></div>
+                  <div class="stat-value" id="statTotal">0</div>
+                  <div class="stat-label">Total Tasks</div>
+                </div>
 
-      <form id="columnForm">
-        <input type="hidden" id="columnId">
+                <div class="stat-card" style="--stat-bg:rgba(91,229,138,0.14);--stat-color:#5BE58A;--stat-glow:rgba(91,229,138,0.25);">
+                  <div class="stat-icon"><i data-lucide="check-circle-2" style="width:18px;height:18px;"></i></div>
+                  <div class="stat-value" id="statCompleted">0</div>
+                  <div class="stat-label">Completed</div>
+                </div>
 
-        <label class="field">
-          <span>Column name</span>
-          <input type="text" id="columnTitle" maxlength="35" required placeholder="Enter column name">
-        </label>
+                <div class="stat-card" style="--stat-bg:rgba(88,180,255,0.15);--stat-color:#58B4FF;--stat-glow:rgba(88,180,255,0.25);">
+                  <div class="stat-icon"><i data-lucide="clock" style="width:18px;height:18px;"></i></div>
+                  <div class="stat-value" id="statInProgress">0</div>
+                  <div class="stat-label">In Progress</div>
+                </div>
 
-        <div class="field">
-          <span>Accent color</span>
-          <div class="color-picker" id="colorPicker">
-            <button type="button" class="color-option selected" data-color="green" aria-label="Green"></button>
-            <button type="button" class="color-option" data-color="gold" aria-label="Gold"></button>
-            <button type="button" class="color-option" data-color="orange" aria-label="Orange"></button>
-            <button type="button" class="color-option" data-color="blue" aria-label="Blue"></button>
-            <button type="button" class="color-option" data-color="purple" aria-label="Purple"></button>
+                <div class="stat-card" style="--stat-bg:rgba(255,92,92,0.15);--stat-color:#FF5C5C;--stat-glow:rgba(255,92,92,0.26);">
+                  <div class="stat-icon"><i data-lucide="flame" style="width:18px;height:18px;"></i></div>
+                  <div class="stat-value" id="statHighPriority">0</div>
+                  <div class="stat-label">High Priority</div>
+                </div>
+              </div>
+            </div>
+<div class="hero-visual">
+              <div class="hero-illustration">
+                <div class="illus-ring"></div>
+                <div class="illus-card-main">
+                  <div class="illus-header">
+                    <div class="illus-dots"><span></span><span></span><span></span></div>
+                    <span style="font-size:0.72rem;font-weight:700;color:var(--accent);">Sprint Progress</span>
+                  </div>
+                  <div class="illus-progress-wrap">
+                    <div class="illus-progress-top">
+                      <span>Completion Rate</span>
+                      <span id="heroCompletionPct">44%</span>
+                    </div>
+                    <div class="illus-progress-bar">
+                      <div class="illus-progress-fill" id="heroProgressFill" style="width:44%;"></div>
+                    </div>
+                  </div>
+                  <div class="illus-mini-list">
+                    <div class="illus-mini-row">
+                      <span><span class="illus-check">✓</span>Deploy to production</span>
+                      <span style="color:var(--accent);font-weight:700;">Done</span>
+                    </div>
+                    <div class="illus-mini-row">
+                      <span><span class="illus-check" style="background:rgba(88,180,255,0.2);color:#58B4FF;">•</span>Build TaskFlow API</span>
+                      <span style="color:#58B4FF;font-weight:700;">Active</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="illus-float-badge">
+                  <div style="width:30px;height:30px;border-radius:9px;background:var(--accent-soft);color:var(--accent);display:flex;align-items:center;justify-content:center;">
+                    <i data-lucide="trending-up" style="width:16px;height:16px;"></i>
+                  </div>
+                  <div>
+                    <div style="font-size:0.78rem;font-weight:700;">On Track</div>
+                    <div style="font-size:0.68rem;color:var(--text-secondary);">Daily focus streak</div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
+<div class="filter-toolbar">
+            <div class="status-tabs" id="statusFilterTabs">
+              <button class="filter-tab active" data-status="all">All <span class="tab-count" id="tabCountAll">0</span></button>
+              <button class="filter-tab" data-status="pending">Pending <span class="tab-count" id="tabCountPending">0</span></button>
+              <button class="filter-tab" data-status="in-progress">In Progress <span class="tab-count" id="tabCountProgress">0</span></button>
+              <button class="filter-tab" data-status="completed">Completed <span class="tab-count" id="tabCountCompleted">0</span></button>
+            </div>
 
-        <div class="modal-footer">
-          <button type="button" class="button button-danger hidden" id="deleteColumnButton">Delete column</button>
-          <div class="footer-actions">
-            <button type="button" class="button button-soft" data-close="columnModal">Cancel</button>
-            <button type="submit" class="button button-primary">Save column</button>
+            <div class="filter-controls">
+              <select id="priorityFilter" class="select-control" aria-label="Filter by priority">
+                <option value="all">All Priorities</option>
+                <option value="high">High Priority</option>
+                <option value="medium">Medium Priority</option>
+                <option value="low">Low Priority</option>
+              </select>
+
+              <select id="categoryFilter" class="select-control" aria-label="Filter by category">
+                <option value="all">All Categories</option>
+              </select>
+
+              <select id="sortFilter" class="select-control" aria-label="Sort tasks">
+                <option value="newest">Sort: Newest</option>
+                <option value="due-date">Sort: Due Date</option>
+                <option value="priority">Sort: Priority</option>
+                <option value="title">Sort: Alphabetical</option>
+              </select>
+
+              <div class="view-switcher">
+                <button class="view-btn active" id="gridViewBtn" title="Kanban Board View">
+                  <i data-lucide="columns-3" style="width:16px;height:16px;"></i>
+                </button>
+                <button class="view-btn" id="listViewBtn" title="List View">
+                  <i data-lucide="list" style="width:16px;height:16px;"></i>
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      </form>
-    </section>
-  </div>
+<div id="kanbanViewContainer" class="kanban-board">
+<div class="kanban-column" data-column="pending">
+              <div class="column-header">
+                <div class="column-title-wrap">
+                  <span class="column-dot" style="background:#F5C344;"></span>
+                  <h3 class="column-title">Pending</h3>
+                  <span class="column-count" id="colCountPending">0</span>
+                </div>
+                <button class="column-add-btn" data-add-column="pending" title="Add task to Pending">
+                  <i data-lucide="plus" style="width:16px;height:16px;"></i>
+                </button>
+              </div>
+              <div class="column-tasks" id="col-pending"></div>
+            </div>
+<div class="kanban-column" data-column="in-progress">
+              <div class="column-header">
+                <div class="column-title-wrap">
+                  <span class="column-dot" style="background:#58B4FF;"></span>
+                  <h3 class="column-title">In Progress</h3>
+                  <span class="column-count" id="colCountProgress">0</span>
+                </div>
+                <button class="column-add-btn" data-add-column="in-progress" title="Add task to In Progress">
+                  <i data-lucide="plus" style="width:16px;height:16px;"></i>
+                </button>
+              </div>
+              <div class="column-tasks" id="col-in-progress"></div>
+            </div>
+<div class="kanban-column" data-column="completed">
+              <div class="column-header">
+                <div class="column-title-wrap">
+                  <span class="column-dot" style="background:#5BE58A;"></span>
+                  <h3 class="column-title">Completed</h3>
+                  <span class="column-count" id="colCountCompleted">0</span>
+                </div>
+                <button class="column-add-btn" data-add-column="completed" title="Add task to Completed">
+                  <i data-lucide="plus" style="width:16px;height:16px;"></i>
+                </button>
+              </div>
+              <div class="column-tasks" id="col-completed"></div>
+            </div>
+<div class="kanban-column" data-column="high-priority">
+              <div class="column-header">
+                <div class="column-title-wrap">
+                  <span class="column-dot" style="background:#FF5C5C;"></span>
+                  <h3 class="column-title">High Priority</h3>
+                  <span class="column-count" id="colCountHigh">0</span>
+                </div>
+                <button class="column-add-btn" data-add-column="high-priority" title="Add High Priority task">
+                  <i data-lucide="plus" style="width:16px;height:16px;"></i>
+                </button>
+              </div>
+              <div class="column-tasks" id="col-high-priority"></div>
+            </div>
+          </div>
+<div id="listViewContainer" class="tasks-list-view" style="display:none;"></div>
+        </section>
+<section class="view-section" id="view-my-tasks">
+          <div class="page-header">
+            <div>
+              <h2>My Tasks</h2>
+              <p>Complete overview of all tasks across your workspace with instant sorting and filtering.</p>
+            </div>
+            <button class="btn-primary" id="myTasksAddBtn">
+              <i data-lucide="plus" style="width:18px;height:18px;"></i>
+              <span>Create Task</span>
+            </button>
+          </div>
 
-  <div class="modal-overlay" id="boardsModal">
-    <section class="modal modal-medium">
-      <div class="modal-header">
-        <div>
-          <span class="eyebrow">YOUR WORKSPACES</span>
-          <h2>Saved boards</h2>
-        </div>
-        <button class="close-button" data-close="boardsModal">×</button>
-      </div>
+          <div class="filter-toolbar">
+            <div class="search-box" style="max-width:320px;">
+              <i data-lucide="search"></i>
+              <input type="text" id="myTasksSearch" class="search-input" placeholder="Filter tasks by keyword..." />
+            </div>
+            <div class="filter-controls">
+              <select id="myTasksStatusFilter" class="select-control">
+                <option value="all">All Statuses</option>
+                <option value="pending">Pending</option>
+                <option value="in-progress">In Progress</option>
+                <option value="completed">Completed</option>
+              </select>
+              <select id="myTasksPriorityFilter" class="select-control">
+                <option value="all">All Priorities</option>
+                <option value="high">High</option>
+                <option value="medium">Medium</option>
+                <option value="low">Low</option>
+              </select>
+              <select id="myTasksSort" class="select-control">
+                <option value="newest">Sort: Newest</option>
+                <option value="due-date">Sort: Due Date</option>
+                <option value="priority">Sort: Priority</option>
+                <option value="title">Sort: Title (A–Z)</option>
+              </select>
+            </div>
+          </div>
 
-      <div class="board-actions">
-        <button class="button button-primary" id="saveBoardButton">Save current board</button>
-        <button class="button button-soft" id="newBoardButton">New board</button>
-      </div>
+          <div id="myTasksListContainer" class="tasks-list-view"></div>
+        </section>
 
-      <div class="saved-board-list" id="savedBoardList"></div>
-    </section>
-  </div>
+<section class="view-section" id="view-profile">
+          <div class="page-header">
+            <div>
+              <h2>Profile</h2>
+              <p>Manage your personal information, workspace role, and subscription status.</p>
+            </div>
+          </div>
 
-  <div class="modal-overlay" id="settingsModal">
-    <section class="modal modal-small">
-      <div class="modal-header">
-        <div>
-          <span class="eyebrow">PREFERENCES</span>
-          <h2>Appearance</h2>
-        </div>
-        <button class="close-button" data-close="settingsModal">×</button>
-      </div>
+          <div class="profile-banner">
+            <div class="profile-identity">
+              <div class="profile-avatar-lg">AM</div>
+              <div>
+                <h3 style="font-size:1.35rem;font-weight:800;" id="profileDisplayName">Abubakr Mirzaev</h3>
+                <p style="font-size:0.88rem;color:var(--text-secondary);margin-top:2px;" id="profileDisplayRole">Product Builder & Software Developer</p>
+                <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                  <span class="badge" style="background:var(--accent-soft);color:var(--accent);">Free Plan</span>
+                  <span class="badge badge-category">Uzbekistan</span>
+                </div>
+              </div>
+            </div>
+            <button class="btn-primary" id="profileUpgradeBtn">
+              <i data-lucide="sparkles" style="width:16px;height:16px;"></i>
+              <span>Upgrade to Pro</span>
+            </button>
+          </div>
 
-      <div class="theme-options">
-        <button class="theme-option" data-theme-choice="dark">
-          <span class="theme-preview dark-preview"></span>
-          <span>Dark mode</span>
-          <span class="theme-check">✓</span>
-        </button>
-        <button class="theme-option" data-theme-choice="light">
-          <span class="theme-preview light-preview"></span>
-          <span>Light mode</span>
-          <span class="theme-check">✓</span>
-        </button>
-      </div>
-    </section>
-  </div>
+          <div class="settings-grid">
+            <div class="panel-card">
+              <h3>Personal Information</h3>
+              <p>Update your account display details stored locally in your browser.</p>
+              <form id="profileForm">
+                <div class="form-group">
+                  <label class="form-label" for="profileNameInput">Full Name</label>
+                  <input type="text" id="profileNameInput" class="form-input" value="Abubakr Mirzaev" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="profileEmailInput">Email Address</label>
+                  <input type="email" id="profileEmailInput" class="form-input" value="abubakr.mirzaev@taskflow.app" required />
+                </div>
+                <div class="form-group">
+                  <label class="form-label" for="profileRoleInput">Role / Title</label>
+                  <input type="text" id="profileRoleInput" class="form-input" value="Product Builder & Software Developer" />
+                </div>
+                <button type="submit" class="btn-primary">
+                  <i data-lucide="save" style="width:16px;height:16px;"></i>
+                  <span>Save Changes</span>
+                </button>
+              </form>
+            </div>
 
-  <template id="columnTemplate">
-    <section class="kanban-column">
-      <div class="column-header">
-        <div class="column-heading">
-          <span class="column-indicator"></span>
-          <h2 class="column-name"></h2>
-          <span class="column-count">0</span>
-        </div>
-        <button class="column-menu" data-action="edit-column" aria-label="Edit column">•••</button>
-      </div>
-      <div class="column-cards"></div>
-      <button class="add-card-button" data-action="add-card">+ Add task</button>
-    </section>
-  </template>
-
-  <template id="taskTemplate">
-    <article class="task-card" draggable="true">
-      <div class="task-topline">
-        <span class="priority-badge"></span>
-        <span class="task-tag"></span>
-      </div>
-      <h3 class="task-title"></h3>
-      <p class="task-description"></p>
-      <div class="task-bottom">
-        <span class="task-subtasks"></span>
-        <span class="task-date"></span>
-      </div>
-    </article>
-  </template>
-
-  <template id="subtaskTemplate">
-    <div class="subtask-item">
-      <label class="subtask-label">
-        <input type="checkbox">
-        <span class="subtask-text"></span>
-      </label>
-      <button type="button" class="subtask-delete">×</button>
+            <div class="panel-card">
+              <h3>Productivity Summary</h3>
+              <p>Live snapshot of your execution metrics across TaskFlow.</p>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <h4>Total Tasks Created</h4>
+                  <span>All active and archived tasks in workspace</span>
+                </div>
+                <strong id="profileTotalTasks" style="font-size:1.1rem;">0</strong>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <h4>Tasks Completed</h4>
+                  <span>Successfully finished deliverables</span>
+                </div>
+                <strong id="profileCompletedTasks" style="font-size:1.1rem;color:var(--accent);">0</strong>
+              </div>
+              <div class="setting-row">
+                <div class="setting-label">
+                  <h4>Completion Efficiency</h4>
+                  <span>Ratio of completed to total tasks</span>
+                </div>
+                <strong id="profileEfficiency" style="font-size:1.1rem;">0%</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
     </div>
-  </template>
-  <script src="script.js" module></script>
+  </div>
+<div class="modal-backdrop" id="taskModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 id="modalTitle">Create New Task</h3>
+        <button class="modal-close" id="modalCloseBtn" aria-label="Close modal">
+          <i data-lucide="x" style="width:18px;height:18px;"></i>
+        </button>
+      </div>
+
+      <form id="taskForm" novalidate>
+        <input type="hidden" id="taskIdInput" />
+
+        <div class="form-group">
+          <label class="form-label" for="taskTitleInput">Task Title *</label>
+          <input type="text" id="taskTitleInput" class="form-input" placeholder="e.g., Finalize UzCombinator pitch deck" required />
+          <div class="form-error" id="titleError">Please enter a task title.</div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="taskDescInput">Description</label>
+          <textarea id="taskDescInput" class="form-textarea" placeholder="Add context, acceptance criteria, or subtasks..."></textarea>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="taskCategoryInput">Category</label>
+            <select id="taskCategoryInput" class="form-select"></select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="taskPriorityInput">Priority</label>
+            <select id="taskPriorityInput" class="form-select">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label" for="taskStatusInput">Status</label>
+            <select id="taskStatusInput" class="form-select">
+              <option value="pending">Pending</option>
+              <option value="in-progress">In Progress</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label class="form-label" for="taskDueDateInput">Due Date</label>
+            <input type="date" id="taskDueDateInput" class="form-input" />
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" id="modalCancelBtn">Cancel</button>
+          <button type="submit" class="btn-primary">
+            <i data-lucide="check" style="width:16px;height:16px;stroke-width:2.6;"></i>
+            <span>Save Task</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+<div class="toast-container" id="toastContainer"></div>
+
+  <script src="script.js" defer></script>
 </body>
 </html>

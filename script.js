@@ -1,726 +1,1094 @@
+(function () {
+      const STORAGE_KEYS = {
+        TASKS: 'taskflow_tasks_v1',
+        CATEGORIES: 'taskflow_categories_v1',
+        SETTINGS: 'taskflow_settings_v1',
+        PROFILE: 'taskflow_profile_v1'
+      };
 
-const STORAGE_KEYS = {
-  board: "taskflow_board",
-  saved: "taskflow_saved",
-  theme: "taskflow_theme"
-};
+      const DEFAULT_CATEGORIES = [
+        { id: 'cat-dev', name: 'Development', color: '#5BE58A' },
+        { id: 'cat-design', name: 'Design', color: '#58B4FF' },
+        { id: 'cat-startup', name: 'Startup', color: '#FF5C5C' },
+        { id: 'cat-study', name: 'Study', color: '#F5C344' },
+        { id: 'cat-personal', name: 'Personal', color: '#B68CFF' }
+      ];
 
-const COLORS = ["green", "gold", "orange", "blue", "purple"];
-
-let board;
-let savedBoards = [];
-let activePriority = "ALL";
-let modalSubtasks = [];
-let draggedCardId = null;
-
-const $ = selector => document.querySelector(selector);
-const $$ = selector => document.querySelectorAll(selector);
-
-function createDefaultBoard() {
-  return {
-    id: crypto.randomUUID(),
-    title: "Main workspace",
-    columns: [
-      { id: crypto.randomUUID(), title: "Planned", color: "blue" },
-      { id: crypto.randomUUID(), title: "In progress", color: "gold" },
-      { id: crypto.randomUUID(), title: "Review", color: "purple" },
-      { id: crypto.randomUUID(), title: "Completed", color: "green" }
-    ],
-    cards: [
-      {
-        id: crypto.randomUUID(),
-        title: "Complete design system",
-        description: "Finalize the visual language and reusable components.",
-        columnId: null,
-        priority: "Yuqori",
-        tag: "Design",
-        dueDate: "",
-        subtasks: [
-          { text: "Typography", done: true },
-          { text: "Color palette", done: false }
-        ]
-      },
-      {
-        id: crypto.randomUUID(),
-        title: "Build dashboard layout",
-        description: "Create the responsive workspace interface.",
-        columnId: null,
-        priority: "O'rta",
-        tag: "Frontend",
-        dueDate: "",
-        subtasks: []
-      },
-      {
-        id: crypto.randomUUID(),
-        title: "Test interactions",
-        description: "Check task editing and drag and drop behavior.",
-        columnId: null,
-        priority: "Past",
-        tag: "Testing",
-        dueDate: "",
-        subtasks: []
+      function getRelativeDate(offsetDays) {
+        const d = new Date();
+        d.setDate(d.getDate() + offsetDays);
+        return d.toISOString().split('T')[0];
       }
-    ]
-  };
-}
-
-function initializeApp() {
-  try {
-    board = JSON.parse(localStorage.getItem(STORAGE_KEYS.board));
-    savedBoards = JSON.parse(localStorage.getItem(STORAGE_KEYS.saved)) || [];
-  } catch (error) {
-    board = null;
-    savedBoards = [];
-  }
-
-  if (!board || !Array.isArray(board.columns) || !Array.isArray(board.cards)) {
-    board = createDefaultBoard();
-    board.cards[0].columnId = board.columns[0].id;
-    board.cards[1].columnId = board.columns[1].id;
-    board.cards[2].columnId = board.columns[2].id;
-  }
-
-  board.columns.forEach(column => {
-    column.color = COLORS.includes(column.color) ? column.color : "green";
-  });
-
-  board.cards.forEach(card => {
-    if (!board.columns.some(column => column.id === card.columnId)) {
-      card.columnId = board.columns[0]?.id || "";
-    }
-  });
-
-  saveBoard();
-  renderAll();
-  bindEvents();
-  startPreloader();
-}
-
-function saveBoard() {
-  localStorage.setItem(STORAGE_KEYS.board, JSON.stringify(board));
-}
-
-function saveSnapshots() {
-  localStorage.setItem(STORAGE_KEYS.saved, JSON.stringify(savedBoards));
-}
-
-function renderAll() {
-  $("#boardTitle").value = board.title;
-  $("#savedCount").textContent = savedBoards.length;
-  renderBoard();
-  renderStats();
-}
-
-function renderStats() {
-  $("#totalTasks").textContent = board.cards.length;
-
-  const completedColumn = board.columns.find(column =>
-    /completed|done|bajarildi/i.test(column.title)
-  );
-
-  const completed = completedColumn
-    ? board.cards.filter(card => card.columnId === completedColumn.id).length
-    : 0;
-
-  $("#completedTasks").textContent = completed;
-}
-
-function renderBoard() {
-  const container = $("#kanbanBoard");
-  const query = ($("#searchInput").value || $("#mobileSearchInput").value).trim().toLowerCase();
-
-  container.replaceChildren();
-
-  board.columns.forEach(column => {
-    const template = $("#columnTemplate");
-    const columnElement = template.content.firstElementChild.cloneNode(true);
-
-    columnElement.dataset.columnId = column.id;
-    columnElement.querySelector(".column-name").textContent = column.title;
-    columnElement.querySelector(".column-indicator").dataset.color = column.color;
-
-    const cardsContainer = columnElement.querySelector(".column-cards");
-
-    const cards = board.cards.filter(card => {
-      const matchesColumn = card.columnId === column.id;
-      const matchesPriority = activePriority === "ALL" || card.priority === activePriority;
-      const matchesSearch = `${card.title} ${card.description} ${card.tag}`.toLowerCase().includes(query);
-
-      return matchesColumn && matchesPriority && matchesSearch;
-    });
-
-    columnElement.querySelector(".column-count").textContent = cards.length;
-
-    if (!cards.length) {
-      const empty = document.createElement("div");
-      empty.className = "empty-state";
-      empty.textContent = query || activePriority !== "ALL" ? "No matching tasks" : "No tasks yet";
-      cardsContainer.append(empty);
-    }
-
-    cards.forEach(card => {
-      cardsContainer.append(createTaskElement(card));
-    });
 
-    columnElement.querySelector('[data-action="edit-column"]').dataset.columnId = column.id;
-    columnElement.querySelector('[data-action="add-card"]').dataset.columnId = column.id;
-
-    container.append(columnElement);
-  });
-
-  renderStats();
-}
-
-function createTaskElement(card) {
-  const template = $("#taskTemplate");
-  const element = template.content.firstElementChild.cloneNode(true);
-
-  element.dataset.cardId = card.id;
-  element.querySelector(".task-title").textContent = card.title;
-
-  const description = element.querySelector(".task-description");
-  description.textContent = card.description || "";
-  description.hidden = !card.description;
-
-  const priority = element.querySelector(".priority-badge");
-  priority.textContent = card.priority || "O'rta";
-  priority.classList.add(
-    card.priority === "Yuqori" ? "high" :
-    card.priority === "Past" ? "low" : "medium"
-  );
-
-  const tag = element.querySelector(".task-tag");
-  tag.textContent = card.tag || "";
-  tag.hidden = !card.tag;
-
-  const subtasks = card.subtasks || [];
-  const completed = subtasks.filter(item => item.done).length;
-
-  element.querySelector(".task-subtasks").textContent =
-    subtasks.length ? `✓ ${completed}/${subtasks.length}` : "";
-
-  element.querySelector(".task-date").textContent = card.dueDate || "";
-
-  return element;
-}
-
-function openModal(id) {
-  $("#" + id).classList.add("open");
-  document.body.style.overflow = "hidden";
-}
-
-function closeModal(id) {
-  $("#" + id).classList.remove("open");
-
-  if (!$(".modal-overlay.open")) {
-    document.body.style.overflow = "";
-  }
-}
-
-function showToast(message) {
-  const toast = document.createElement("div");
-  toast.className = "toast";
-  toast.textContent = message;
-
-  $("#toastContainer").append(toast);
-
-  setTimeout(() => {
-    toast.remove();
-  }, 2600);
-}
-
-function openCardModal(cardId = null, columnId = null) {
-  const columnSelect = $("#cardColumn");
-  columnSelect.replaceChildren();
-
-  board.columns.forEach(column => {
-    const option = document.createElement("option");
-    option.value = column.id;
-    option.textContent = column.title;
-    columnSelect.append(option);
-  });
-
-  const card = cardId
-    ? board.cards.find(item => item.id === cardId)
-    : null;
-
-  $("#cardModalHeading").textContent = card ? "Edit task" : "Create task";
-  $("#cardId").value = card?.id || "";
-  $("#cardTitle").value = card?.title || "";
-  $("#cardDescription").value = card?.description || "";
-  $("#cardPriority").value = card?.priority || "O'rta";
-  $("#cardTag").value = card?.tag || "";
-  $("#cardDate").value = card?.dueDate || "";
-  columnSelect.value = card?.columnId || columnId || board.columns[0]?.id || "";
-
-  $("#deleteCardButton").classList.toggle("hidden", !card);
-
-  modalSubtasks = (card?.subtasks || []).map(item => ({ ...item }));
-
-  renderSubtasks();
-  openModal("cardModal");
-}
-
-function renderSubtasks() {
-  const container = $("#subtaskList");
-  const template = $("#subtaskTemplate");
-  const completed = modalSubtasks.filter(item => item.done).length;
-
-  $("#subtaskCounter").textContent = `${completed}/${modalSubtasks.length}`;
-  container.replaceChildren();
-
-  modalSubtasks.forEach((item, index) => {
-    const element = template.content.firstElementChild.cloneNode(true);
-    const checkbox = element.querySelector("input");
-    const text = element.querySelector(".subtask-text");
-
-    checkbox.checked = item.done;
-    text.textContent = item.text;
-    text.classList.toggle("done", item.done);
-
-    checkbox.addEventListener("change", () => {
-      modalSubtasks[index].done = checkbox.checked;
-      renderSubtasks();
-    });
-
-    element.querySelector(".subtask-delete").addEventListener("click", () => {
-      modalSubtasks.splice(index, 1);
-      renderSubtasks();
-    });
-
-    container.append(element);
-  });
-}
-
-function addSubtask() {
-  const input = $("#newSubtask");
-  const value = input.value.trim();
-
-  if (!value) return;
-
-  modalSubtasks.push({ text: value, done: false });
-  input.value = "";
-  renderSubtasks();
-}
-
-function saveCard(event) {
-  event.preventDefault();
-
-  const id = $("#cardId").value;
-
-  const data = {
-    title: $("#cardTitle").value.trim(),
-    description: $("#cardDescription").value.trim(),
-    columnId: $("#cardColumn").value,
-    priority: $("#cardPriority").value,
-    tag: $("#cardTag").value.trim(),
-    dueDate: $("#cardDate").value,
-    subtasks: modalSubtasks.map(item => ({ ...item }))
-  };
-
-  if (!data.title || !data.columnId) return;
-
-  if (id) {
-    const card = board.cards.find(item => item.id === id);
-    if (card) Object.assign(card, data);
-    showToast("Task updated");
-  } else {
-    board.cards.push({ id: crypto.randomUUID(), ...data });
-    showToast("New task created");
-  }
-
-  saveBoard();
-  renderBoard();
-  closeModal("cardModal");
-}
-
-function deleteCard() {
-  const id = $("#cardId").value;
-
-  board.cards = board.cards.filter(card => card.id !== id);
-
-  saveBoard();
-  renderBoard();
-  closeModal("cardModal");
-  showToast("Task deleted");
-}
-
-function openColumnModal(columnId = null) {
-  const column = columnId
-    ? board.columns.find(item => item.id === columnId)
-    : null;
-
-  $("#columnModalHeading").textContent = column ? "Edit column" : "Create column";
-  $("#columnId").value = column?.id || "";
-  $("#columnTitle").value = column?.title || "";
-
-  $("#deleteColumnButton").classList.toggle("hidden", !column);
-
-  setSelectedColor(column?.color || "green");
-  openModal("columnModal");
-}
-
-function setSelectedColor(color) {
-  $$(".color-option").forEach(button => {
-    button.classList.toggle("selected", button.dataset.color === color);
-  });
-}
-
-function saveColumn(event) {
-  event.preventDefault();
-
-  const id = $("#columnId").value;
-  const title = $("#columnTitle").value.trim();
-  const color = $(".color-option.selected")?.dataset.color || "green";
-
-  if (!title) return;
-
-  if (id) {
-    const column = board.columns.find(item => item.id === id);
-    if (column) Object.assign(column, { title, color });
-    showToast("Column updated");
-  } else {
-    board.columns.push({
-      id: crypto.randomUUID(),
-      title,
-      color
-    });
-    showToast("Column created");
-  }
-
-  saveBoard();
-  renderBoard();
-  closeModal("columnModal");
-}
-
-function deleteColumn() {
-  const id = $("#columnId").value;
-
-  if (board.columns.length <= 1) {
-    showToast("At least one column is required");
-    return;
-  }
-
-  const fallback = board.columns.find(column => column.id !== id);
-
-  board.cards.forEach(card => {
-    if (card.columnId === id) card.columnId = fallback.id;
-  });
-
-  board.columns = board.columns.filter(column => column.id !== id);
-
-  saveBoard();
-  renderBoard();
-  closeModal("columnModal");
-  showToast("Column deleted");
-}
-
-function moveCard(cardId, columnId) {
-  const card = board.cards.find(item => item.id === cardId);
-  if (!card) return;
-
-  card.columnId = columnId;
-
-  saveBoard();
-  renderBoard();
-}
-
-function saveCurrentBoard() {
-  savedBoards.unshift({
-    id: crypto.randomUUID(),
-    title: board.title,
-    date: new Date().toLocaleDateString(),
-    data: JSON.parse(JSON.stringify(board))
-  });
-
-  saveSnapshots();
-  renderAll();
-  renderSavedBoards();
-  showToast("Board saved");
-}
-
-function createNewBoard() {
-  board = {
-    id: crypto.randomUUID(),
-    title: "New workspace",
-    columns: [
-      { id: crypto.randomUUID(), title: "To do", color: "blue" },
-      { id: crypto.randomUUID(), title: "In progress", color: "gold" },
-      { id: crypto.randomUUID(), title: "Done", color: "green" }
-    ],
-    cards: []
-  };
-
-  saveBoard();
-  renderAll();
-  closeModal("boardsModal");
-  showToast("New board created");
-}
-
-function loadSavedBoard(id) {
-  const saved = savedBoards.find(item => item.id === id);
-  if (!saved) return;
-
-  board = JSON.parse(JSON.stringify(saved.data));
-
-  saveBoard();
-  renderAll();
-  closeModal("boardsModal");
-  showToast("Board loaded");
-}
-
-function deleteSavedBoard(id) {
-  savedBoards = savedBoards.filter(item => item.id !== id);
-
-  saveSnapshots();
-  renderAll();
-  renderSavedBoards();
-}
-
-function renderSavedBoards() {
-  const container = $("#savedBoardList");
-  container.replaceChildren();
-
-  if (!savedBoards.length) {
-    const empty = document.createElement("div");
-    empty.className = "empty-state";
-    empty.textContent = "No saved boards yet";
-    container.append(empty);
-    return;
-  }
-
-  savedBoards.forEach(saved => {
-    const item = document.createElement("div");
-    item.className = "saved-board-item";
-
-    const info = document.createElement("div");
-    info.className = "saved-board-info";
-
-    const title = document.createElement("strong");
-    title.textContent = saved.title;
-
-    const date = document.createElement("span");
-    date.textContent = `${saved.data.cards.length} tasks · ${saved.date}`;
-
-    info.append(title, date);
-
-    const actions = document.createElement("div");
-    actions.className = "saved-board-actions";
-
-    const loadButton = document.createElement("button");
-    loadButton.textContent = "Open";
-    loadButton.addEventListener("click", () => loadSavedBoard(saved.id));
-
-    const deleteButton = document.createElement("button");
-    deleteButton.textContent = "Delete";
-    deleteButton.addEventListener("click", () => deleteSavedBoard(saved.id));
-
-    actions.append(loadButton, deleteButton);
-    item.append(info, actions);
-    container.append(item);
-  });
-}
-
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  localStorage.setItem(STORAGE_KEYS.theme, theme);
-
-  $$(".theme-option").forEach(button => {
-    button.classList.toggle("active", button.dataset.themeChoice === theme);
-  });
-}
-
-function setPriorityFilter(priority) {
-  activePriority = priority;
-
-  $$(".filter-button").forEach(button => {
-    button.classList.toggle("active", button.dataset.priority === priority);
-  });
-
-  $("#mobilePriority").value = priority;
-  renderBoard();
-}
-
-function bindEvents() {
-  $("#boardTitle").addEventListener("change", event => {
-    board.title = event.target.value.trim() || "Main workspace";
-    event.target.value = board.title;
-    saveBoard();
-  });
-
-  $("#searchInput").addEventListener("input", event => {
-    $("#mobileSearchInput").value = event.target.value;
-    renderBoard();
-  });
-
-  $("#mobileSearchInput").addEventListener("input", event => {
-    $("#searchInput").value = event.target.value;
-    renderBoard();
-  });
-
-  $$(".filter-button").forEach(button => {
-    button.addEventListener("click", () => {
-      setPriorityFilter(button.dataset.priority);
-    });
-  });
-
-  $("#mobilePriority").addEventListener("change", event => {
-    setPriorityFilter(event.target.value);
-  });
-
-  $("#addTaskButton").addEventListener("click", () => openCardModal());
-  $("#addColumnButton").addEventListener("click", () => openColumnModal());
-
-  $("#settingsButton").addEventListener("click", () => {
-    applyTheme(document.documentElement.dataset.theme);
-    openModal("settingsModal");
-  });
-
-  $("#boardsButton").addEventListener("click", () => {
-    renderSavedBoards();
-    openModal("boardsModal");
-  });
-
-  $("#cardForm").addEventListener("submit", saveCard);
-  $("#columnForm").addEventListener("submit", saveColumn);
-  $("#addSubtaskButton").addEventListener("click", addSubtask);
-  $("#deleteCardButton").addEventListener("click", deleteCard);
-  $("#deleteColumnButton").addEventListener("click", deleteColumn);
-
-  $("#newSubtask").addEventListener("keydown", event => {
-    if (event.key === "Enter") {
-      event.preventDefault();
-      addSubtask();
-    }
-  });
-
-  $("#saveBoardButton").addEventListener("click", saveCurrentBoard);
-  $("#newBoardButton").addEventListener("click", createNewBoard);
-
-  $$(".color-option").forEach(button => {
-    button.addEventListener("click", () => setSelectedColor(button.dataset.color));
-  });
-
-  $$(".theme-option").forEach(button => {
-    button.addEventListener("click", () => applyTheme(button.dataset.themeChoice));
-  });
-
-  $$("[data-close]").forEach(button => {
-    button.addEventListener("click", () => closeModal(button.dataset.close));
-  });
-
-  $$(".modal-overlay").forEach(overlay => {
-    overlay.addEventListener("click", event => {
-      if (event.target === overlay) closeModal(overlay.id);
-    });
-  });
-
-  $("#kanbanBoard").addEventListener("click", event => {
-    const card = event.target.closest(".task-card");
-    const editColumn = event.target.closest('[data-action="edit-column"]');
-    const addCard = event.target.closest('[data-action="add-card"]');
-
-    if (editColumn) {
-      openColumnModal(editColumn.dataset.columnId);
-      return;
-    }
-
-    if (addCard) {
-      openCardModal(null, addCard.dataset.columnId);
-      return;
-    }
-
-    if (card) openCardModal(card.dataset.cardId);
-  });
-
-  $("#kanbanBoard").addEventListener("dragstart", event => {
-    const card = event.target.closest(".task-card");
-    if (!card) return;
-
-    draggedCardId = card.dataset.cardId;
-    card.classList.add("dragging");
-
-    event.dataTransfer.effectAllowed = "move";
-    event.dataTransfer.setData("text/plain", draggedCardId);
-  });
-
-  $("#kanbanBoard").addEventListener("dragend", event => {
-    const card = event.target.closest(".task-card");
-    if (card) card.classList.remove("dragging");
-
-    $$(".kanban-column").forEach(column => column.classList.remove("drag-over"));
-    draggedCardId = null;
-  });
-
-  $("#kanbanBoard").addEventListener("dragover", event => {
-    const column = event.target.closest(".kanban-column");
-    if (!column || !draggedCardId) return;
-
-    event.preventDefault();
-    column.classList.add("drag-over");
-  });
-
-  $("#kanbanBoard").addEventListener("dragleave", event => {
-    const column = event.target.closest(".kanban-column");
-    if (column && !column.contains(event.relatedTarget)) {
-      column.classList.remove("drag-over");
-    }
-  });
-
-  $("#kanbanBoard").addEventListener("drop", event => {
-    const column = event.target.closest(".kanban-column");
-    if (!column || !draggedCardId) return;
-
-    event.preventDefault();
-
-    const cardId = event.dataTransfer.getData("text/plain") || draggedCardId;
-    moveCard(cardId, column.dataset.columnId);
-
-    column.classList.remove("drag-over");
-    draggedCardId = null;
-  });
-
-  document.addEventListener("keydown", event => {
-    if (event.key === "Escape") {
-      $$(".modal-overlay.open").forEach(modal => closeModal(modal.id));
-    }
-
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-      event.preventDefault();
-      $("#searchInput").focus();
-    }
-  });
-}
-
-function startPreloader() {
-  const loader = $("#preloader");
-  const progress = $("#loaderProgress");
-  const percent = $("#loaderPercent");
-  const label = $("#loaderLabel");
-
-  let value = 0;
-
-  const interval = setInterval(() => {
-    value = Math.min(value + 1, 100);
-
-    progress.style.width = `${value}%`;
-    percent.textContent = `${value}%`;
-
-    if (value === 35) label.textContent = "Preparing workspace";
-    if (value === 70) label.textContent = "Loading your boards";
-
-    if (value >= 100) {
-      clearInterval(interval);
-      label.textContent = "Ready";
-
-      setTimeout(() => {
-        loader.classList.add("is-hidden");
-      }, 300);
-    }
-  }, 10);
-}
-
-document.addEventListener("DOMContentLoaded", initializeApp);
-try {
-      document.documentElement.dataset.theme = localStorage.getItem("taskflow_theme") || "dark";
-    } catch (error) {}
+      const DEFAULT_TASKS = [
+
+        {
+          id: 't-1',
+          title: 'Finish the landing page',
+          description: 'Refine hero typography, responsive breakpoints, and conversion CTA sections.',
+          category: 'Design',
+          priority: 'medium',
+          status: 'pending',
+          dueDate: getRelativeDate(2),
+          createdAt: Date.now() - 1000 * 60 * 60 * 24
+        },
+        {
+          id: 't-2',
+          title: 'Learn React hooks',
+          description: 'Practice custom hooks, useMemo, and useCallback patterns with clean examples.',
+          category: 'Study',
+          priority: 'medium',
+          status: 'pending',
+          dueDate: getRelativeDate(4),
+          createdAt: Date.now() - 1000 * 60 * 60 * 23
+        },
+        {
+          id: 't-3',
+          title: 'Buy groceries',
+          description: 'Pick up fresh vegetables, coffee beans, oats, and healthy snacks for the week.',
+          category: 'Personal',
+          priority: 'low',
+          status: 'pending',
+          dueDate: getRelativeDate(1),
+          createdAt: Date.now() - 1000 * 60 * 60 * 22
+        },
+        {
+          id: 't-4',
+          title: 'Plan next project idea',
+          description: 'Outline MVP scope, user pain points, and monetization model for Q1 launch.',
+          category: 'Startup',
+          priority: 'low',
+          status: 'pending',
+          dueDate: getRelativeDate(6),
+          createdAt: Date.now() - 1000 * 60 * 60 * 21
+        },
+
+        {
+          id: 't-5',
+          title: 'Build TaskFlow API',
+          description: 'Implement REST endpoints for task filtering, batch updates, and user workspaces.',
+          category: 'Development',
+          priority: 'medium',
+          status: 'in-progress',
+          dueDate: getRelativeDate(1),
+          createdAt: Date.now() - 1000 * 60 * 60 * 18
+        },
+        {
+          id: 't-6',
+          title: 'Design dashboard UI',
+          description: 'Craft dark glassmorphism cards, Kanban columns, and micro-interactions.',
+          category: 'Design',
+          priority: 'medium',
+          status: 'in-progress',
+          dueDate: getRelativeDate(0),
+          createdAt: Date.now() - 1000 * 60 * 60 * 17
+        },
+        {
+          id: 't-7',
+          title: 'Fix mobile layout',
+          description: 'Ensure smooth drawer navigation and single-column stacking on small screens.',
+          category: 'Development',
+          priority: 'low',
+          status: 'in-progress',
+          dueDate: getRelativeDate(2),
+          createdAt: Date.now() - 1000 * 60 * 60 * 16
+        },
+
+        {
+          id: 't-8',
+          title: 'Setup project repository',
+          description: 'Initialize Git repository, branch protection rules, and CI lint workflow.',
+          category: 'Development',
+          priority: 'low',
+          status: 'completed',
+          dueDate: getRelativeDate(-6),
+          createdAt: Date.now() - 1000 * 60 * 60 * 90
+        },
+        {
+          id: 't-9',
+          title: 'Create database',
+          description: 'Design normalized schema for tasks, categories, tags, and activity logs.',
+          category: 'Development',
+          priority: 'medium',
+          status: 'completed',
+          dueDate: getRelativeDate(-5),
+          createdAt: Date.now() - 1000 * 60 * 60 * 80
+        },
+        {
+          id: 't-10',
+          title: 'Add authentication',
+          description: 'Configure secure session tokens, password hashing, and protected routes.',
+          category: 'Development',
+          priority: 'medium',
+          status: 'completed',
+          dueDate: getRelativeDate(-4),
+          createdAt: Date.now() - 1000 * 60 * 60 * 70
+        },
+        {
+          id: 't-11',
+          title: 'Write documentation',
+          description: 'Document setup instructions, architecture overview, and keyboard shortcuts.',
+          category: 'Development',
+          priority: 'low',
+          status: 'completed',
+          dueDate: getRelativeDate(-3),
+          createdAt: Date.now() - 1000 * 60 * 60 * 60
+        },
+        {
+          id: 't-12',
+          title: 'Test all features',
+          description: 'Verify CRUD flows, LocalStorage persistence, and responsive layouts.',
+          category: 'Development',
+          priority: 'medium',
+          status: 'completed',
+          dueDate: getRelativeDate(-2),
+          createdAt: Date.now() - 1000 * 60 * 60 * 50
+        },
+        {
+          id: 't-13',
+          title: 'Deploy to production',
+          description: 'Configure edge CDN, SSL certificates, and zero-downtime release pipeline.',
+          category: 'Startup',
+          priority: 'medium',
+          status: 'completed',
+          dueDate: getRelativeDate(-1),
+          createdAt: Date.now() - 1000 * 60 * 60 * 40
+        },
+        {
+          id: 't-14',
+          title: 'Share with friends',
+          description: 'Send live demo link to early testers and collect actionable UI feedback.',
+          category: 'Personal',
+          priority: 'low',
+          status: 'completed',
+          dueDate: getRelativeDate(0),
+          createdAt: Date.now() - 1000 * 60 * 60 * 30
+        },
+
+        {
+          id: 't-15',
+          title: 'Prepare for UzCombinator',
+          description: 'Finalize 3-minute pitch, traction metrics, and live product demo walkthrough.',
+          category: 'Startup',
+          priority: 'high',
+          status: 'in-progress',
+          dueDate: getRelativeDate(1),
+          createdAt: Date.now() - 1000 * 60 * 60 * 10
+        },
+        {
+          id: 't-16',
+          title: 'Study English (IELTS)',
+          description: 'Complete timed Academic Reading & Writing Task 2 practice test.',
+          category: 'Study',
+          priority: 'high',
+          status: 'pending',
+          dueDate: getRelativeDate(3),
+          createdAt: Date.now() - 1000 * 60 * 60 * 9
+        }
+      ];
+
+      let state = {
+        tasks: [],
+        categories: [],
+        settings: {
+          theme: 'dark',
+          defaultPriority: 'medium',
+          notifications: true,
+          sound: false
+        },
+        profile: {
+          name: 'Abubakr Mirzaev',
+          email: 'abubakr.mirzaev@taskflow.app',
+          role: 'Product Builder & Software Developer'
+        },
+        filters: {
+          search: '',
+          status: 'all',
+          priority: 'all',
+          category: 'all',
+          sort: 'newest',
+          viewMode: 'grid'
+        },
+        myTasksFilters: {
+          search: '',
+          status: 'all',
+          priority: 'all',
+          sort: 'newest'
+        },
+        calendarDate: new Date(),
+        draggedTaskId: null
+      };
+
+      function loadState() {
+        try {
+          const savedTasks = localStorage.getItem(STORAGE_KEYS.TASKS);
+          const savedCats = localStorage.getItem(STORAGE_KEYS.CATEGORIES);
+          const savedSettings = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+          const savedProfile = localStorage.getItem(STORAGE_KEYS.PROFILE);
+
+          state.tasks = savedTasks ? JSON.parse(savedTasks) : [...DEFAULT_TASKS];
+          if (!Array.isArray(state.tasks) || state.tasks.length === 0) state.tasks = [...DEFAULT_TASKS];
+          saveTasks();
+          state.categories = savedCats ? JSON.parse(savedCats) : [...DEFAULT_CATEGORIES];
+          if (savedSettings) state.settings = { ...state.settings, ...JSON.parse(savedSettings) };
+          if (savedProfile) state.profile = { ...state.profile, ...JSON.parse(savedProfile) };
+        } catch (e) {
+          state.tasks = [...DEFAULT_TASKS];
+          state.categories = [...DEFAULT_CATEGORIES];
+        }
+      }
+
+      function saveTasks() {
+        localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(state.tasks));
+      }
+
+      function saveCategories() {
+        localStorage.setItem(STORAGE_KEYS.CATEGORIES, JSON.stringify(state.categories));
+      }
+
+      function saveSettings() {
+        localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(state.settings));
+      }
+
+      function saveProfile() {
+        localStorage.setItem(STORAGE_KEYS.PROFILE, JSON.stringify(state.profile));
+      }
+
+      function showToast(message) {
+        const container = document.getElementById('toastContainer');
+        const toast = document.createElement('div');
+        toast.className = 'toast';
+        toast.innerHTML = `<i data-lucide="check-circle-2" style="width:17px;height:17px;color:var(--accent);"></i><span>${escapeHTML(message)}</span>`;
+        container.appendChild(toast);
+        lucide.createIcons({ root: toast });
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          toast.style.transition = 'all 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, 2600);
+      }
+
+      function playCompleteTone() {
+        if (!state.settings.sound) return;
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12);
+          gain.gain.setValueAtTime(0.08, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.22);
+        } catch (e) {}
+      }
+
+      function escapeHTML(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatDate(dateStr) {
+        if (!dateStr) return 'No due date';
+        const parts = dateStr.split('-');
+        if (parts.length !== 3) return dateStr;
+        const date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+      }
+
+      function getCategoryColor(catName) {
+        const found = state.categories.find(c => c.name.toLowerCase() === String(catName).toLowerCase());
+        return found ? found.color : '#5BE58A';
+      }
+
+      function sortTasksList(tasks, sortBy) {
+        const priorityRank = { high: 3, medium: 2, low: 1 };
+        return [...tasks].sort((a, b) => {
+          if (sortBy === 'priority') {
+            return (priorityRank[b.priority] || 0) - (priorityRank[a.priority] || 0);
+          }
+          if (sortBy === 'due-date') {
+            if (!a.dueDate) return 1;
+            if (!b.dueDate) return -1;
+            return a.dueDate.localeCompare(b.dueDate);
+          }
+          if (sortBy === 'title') {
+            return a.title.localeCompare(b.title);
+          }
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+      }
+
+      function updateStatistics() {
+        const total = state.tasks.length;
+        const completed = state.tasks.filter(t => t.status === 'completed').length;
+        const inProgress = state.tasks.filter(t => t.status === 'in-progress').length;
+        const pending = state.tasks.filter(t => t.status === 'pending').length;
+        const highPriority = state.tasks.filter(t => t.priority === 'high' && t.status !== 'completed').length;
+
+        document.getElementById('statTotal').textContent = total;
+        document.getElementById('statCompleted').textContent = completed;
+        document.getElementById('statInProgress').textContent = inProgress;
+        document.getElementById('statHighPriority').textContent = highPriority;
+
+        document.getElementById('navTaskCount').textContent = total;
+        document.getElementById('tabCountAll').textContent = total;
+        document.getElementById('tabCountPending').textContent = pending;
+        document.getElementById('tabCountProgress').textContent = inProgress;
+        document.getElementById('tabCountCompleted').textContent = completed;
+
+        const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+        document.getElementById('heroCompletionPct').textContent = `${pct}%`;
+        document.getElementById('heroProgressFill').style.width = `${pct}%`;
+
+        document.getElementById('profileTotalTasks').textContent = total;
+        document.getElementById('profileCompletedTasks').textContent = completed;
+        document.getElementById('profileEfficiency').textContent = `${pct}%`;
+      }
+
+      function syncCategoryDropdowns() {
+        const filterSelect = document.getElementById('categoryFilter');
+        const modalSelect = document.getElementById('taskCategoryInput');
+        const currentFilter = filterSelect.value;
+        const currentModal = modalSelect.value;
+
+        filterSelect.innerHTML = `<option value="all">All Categories</option>` +
+          state.categories.map(c => `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)}</option>`).join('');
+
+        modalSelect.innerHTML = state.categories
+          .map(c => `<option value="${escapeHTML(c.name)}">${escapeHTML(c.name)}</option>`).join('');
+
+        if ([...filterSelect.options].some(o => o.value === currentFilter)) {
+          filterSelect.value = currentFilter;
+        }
+        if ([...modalSelect.options].some(o => o.value === currentModal)) {
+          modalSelect.value = currentModal;
+        }
+      }
+
+      function createTaskCardElement(task) {
+        const isCompleted = task.status === 'completed';
+        const catColor = getCategoryColor(task.category);
+        const card = document.createElement('div');
+        card.className = `task-card ${isCompleted ? 'completed-card' : ''}`;
+        card.setAttribute('draggable', 'true');
+        card.dataset.id = task.id;
+
+        card.innerHTML = `
+          <div class="task-card-top">
+            <div class="task-check-wrap">
+              <button class="task-checkbox ${isCompleted ? 'checked' : ''}" data-action="toggle" aria-label="Mark task completed">
+                <i data-lucide="check" style="width:13px;height:13px;stroke-width:3;"></i>
+              </button>
+              <div class="task-title">${escapeHTML(task.title)}</div>
+            </div>
+            <div class="task-menu-wrap">
+              <button class="task-menu-btn" data-action="menu" aria-label="Task actions">
+                <i data-lucide="more-vertical" style="width:16px;height:16px;"></i>
+              </button>
+              <div class="task-dropdown">
+                <button class="dropdown-item" data-action="edit">
+                  <i data-lucide="pencil" style="width:14px;height:14px;"></i>
+                  <span>Edit</span>
+                </button>
+                <button class="dropdown-item danger" data-action="delete">
+                  <i data-lucide="trash-2" style="width:14px;height:14px;"></i>
+                  <span>Delete</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          ${task.description ? `<p class="task-desc">${escapeHTML(task.description)}</p>` : ''}
+          <div class="task-card-footer">
+            <div class="badge-group">
+              <span class="badge badge-category">
+                <span style="width:6px;height:6px;border-radius:50%;background:${catColor};"></span>
+                ${escapeHTML(task.category)}
+              </span>
+              <span class="badge badge-priority-${task.priority}">
+                ${task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}
+              </span>
+            </div>
+            <span class="task-date">
+              <i data-lucide="calendar" style="width:12px;height:12px;"></i>
+              ${formatDate(task.dueDate)}
+            </span>
+          </div>
+        `;
+
+        card.addEventListener('dragstart', () => {
+          state.draggedTaskId = task.id;
+          card.classList.add('dragging');
+        });
+        card.addEventListener('dragend', () => {
+          state.draggedTaskId = null;
+          card.classList.remove('dragging');
+        });
+
+        card.querySelector('[data-action="toggle"]').addEventListener('click', (e) => {
+          e.stopPropagation();
+          toggleTaskComplete(task.id);
+        });
+
+        const menuBtn = card.querySelector('[data-action="menu"]');
+        const dropdown = card.querySelector('.task-dropdown');
+        menuBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeAllDropdowns();
+          dropdown.classList.toggle('open');
+        });
+
+        card.querySelector('[data-action="edit"]').addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeAllDropdowns();
+          openTaskModal(task);
+        });
+
+        card.querySelector('[data-action="delete"]').addEventListener('click', (e) => {
+          e.stopPropagation();
+          closeAllDropdowns();
+          deleteTask(task.id);
+        });
+
+        return card;
+      }
+
+      function createListRowElement(task) {
+        const isCompleted = task.status === 'completed';
+        const catColor = getCategoryColor(task.category);
+        const row = document.createElement('div');
+        row.className = `list-task-row ${isCompleted ? 'completed-card' : ''}`;
+
+        const statusLabel = task.status === 'in-progress' ? 'In Progress' : task.status.charAt(0).toUpperCase() + task.status.slice(1);
+
+        row.innerHTML = `
+          <button class="task-checkbox ${isCompleted ? 'checked' : ''}" data-action="toggle" aria-label="Toggle completion">
+            <i data-lucide="check" style="width:13px;height:13px;stroke-width:3;"></i>
+          </button>
+          <div style="min-width:0;">
+            <div class="task-title">${escapeHTML(task.title)}</div>
+            ${task.description ? `<div style="font-size:0.78rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;">${escapeHTML(task.description)}</div>` : ''}
+          </div>
+          <span class="badge badge-category list-hide-md">
+            <span style="width:6px;height:6px;border-radius:50%;background:${catColor};"></span>
+            ${escapeHTML(task.category)}
+          </span>
+          <span class="status-pill status-${task.status} list-hide-md">${statusLabel}</span>
+          <span class="badge badge-priority-${task.priority}">${task.priority.charAt(0).toUpperCase() + task.priority.slice(1)}</span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="task-menu-btn" data-action="edit" title="Edit task">
+              <i data-lucide="pencil" style="width:15px;height:15px;"></i>
+            </button>
+            <button class="task-menu-btn" data-action="delete" title="Delete task" style="color:var(--priority-high);">
+              <i data-lucide="trash-2" style="width:15px;height:15px;"></i>
+            </button>
+          </div>
+        `;
+
+        row.querySelector('[data-action="toggle"]').addEventListener('click', () => toggleTaskComplete(task.id));
+        row.querySelector('[data-action="edit"]').addEventListener('click', () => openTaskModal(task));
+        row.querySelector('[data-action="delete"]').addEventListener('click', () => deleteTask(task.id));
+
+        return row;
+      }
+
+      function getFilteredDashboardTasks() {
+        const { search, status, priority, category, sort } = state.filters;
+        const q = search.trim().toLowerCase();
+
+        const filtered = state.tasks.filter(t => {
+          const matchesSearch = !q ||
+            t.title.toLowerCase().includes(q) ||
+            (t.description && t.description.toLowerCase().includes(q)) ||
+            t.category.toLowerCase().includes(q);
+          const matchesStatus = status === 'all' || t.status === status;
+          const matchesPriority = priority === 'all' || t.priority === priority;
+          const matchesCategory = category === 'all' || t.category === category;
+          return matchesSearch && matchesStatus && matchesPriority && matchesCategory;
+        });
+
+        return sortTasksList(filtered, sort);
+      }
+
+      function renderDashboard() {
+        const tasks = getFilteredDashboardTasks();
+        const kanbanContainer = document.getElementById('kanbanViewContainer');
+        const listContainer = document.getElementById('listViewContainer');
+
+        if (state.filters.viewMode === 'list') {
+          kanbanContainer.style.display = 'none';
+          listContainer.style.display = 'flex';
+          listContainer.innerHTML = '';
+          if (tasks.length === 0) {
+            listContainer.innerHTML = `<div class="empty-state"><i data-lucide="inbox" style="width:28px;height:28px;"></i><p>No tasks match your current filters.</p></div>`;
+          } else {
+            tasks.forEach(t => listContainer.appendChild(createListRowElement(t)));
+          }
+          lucide.createIcons({ root: listContainer });
+          return;
+        }
+
+        kanbanContainer.style.display = 'grid';
+        listContainer.style.display = 'none';
+
+        const highPriorityTasks = tasks.filter(t => t.priority === 'high' && t.status !== 'completed');
+        const highIds = new Set(highPriorityTasks.map(t => t.id));
+
+        const pendingTasks = tasks.filter(t => t.status === 'pending' && !highIds.has(t.id));
+        const inProgressTasks = tasks.filter(t => t.status === 'in-progress' && !highIds.has(t.id));
+        const completedTasks = tasks.filter(t => t.status === 'completed');
+
+        const columns = [
+          { id: 'col-pending', countId: 'colCountPending', items: pendingTasks },
+          { id: 'col-in-progress', countId: 'colCountProgress', items: inProgressTasks },
+          { id: 'col-completed', countId: 'colCountCompleted', items: completedTasks },
+          { id: 'col-high-priority', countId: 'colCountHigh', items: highPriorityTasks }
+        ];
+
+        columns.forEach(col => {
+          const el = document.getElementById(col.id);
+          const countEl = document.getElementById(col.countId);
+          el.innerHTML = '';
+          countEl.textContent = col.items.length;
+
+          if (col.items.length === 0) {
+            el.innerHTML = `<div class="empty-state"><p>No tasks here</p></div>`;
+          } else {
+            col.items.forEach(task => el.appendChild(createTaskCardElement(task)));
+          }
+        });
+
+        lucide.createIcons({ root: kanbanContainer });
+      }
+
+      function renderMyTasks() {
+        const container = document.getElementById('myTasksListContainer');
+        const { search, status, priority, sort } = state.myTasksFilters;
+        const q = (search || state.filters.search).trim().toLowerCase();
+
+        const filtered = state.tasks.filter(t => {
+          const matchesSearch = !q ||
+            t.title.toLowerCase().includes(q) ||
+            (t.description && t.description.toLowerCase().includes(q)) ||
+            t.category.toLowerCase().includes(q);
+          const matchesStatus = status === 'all' || t.status === status;
+          const matchesPriority = priority === 'all' || t.priority === priority;
+          return matchesSearch && matchesStatus && matchesPriority;
+        });
+
+        const sorted = sortTasksList(filtered, sort);
+        container.innerHTML = '';
+        if (sorted.length === 0) {
+          container.innerHTML = `<div class="empty-state"><i data-lucide="search-x" style="width:28px;height:28px;"></i><p>No tasks found matching your criteria.</p></div>`;
+        } else {
+          sorted.forEach(task => container.appendChild(createListRowElement(task)));
+        }
+        lucide.createIcons({ root: container });
+      }
+
+      function renderCategories() {
+        const grid = document.getElementById('categoriesGrid');
+        grid.innerHTML = '';
+        const total = Math.max(state.tasks.length, 1);
+
+        state.categories.forEach(cat => {
+          const count = state.tasks.filter(t => t.category.toLowerCase() === cat.name.toLowerCase()).length;
+          const pct = Math.round((count / total) * 100);
+
+          const card = document.createElement('div');
+          card.className = 'category-card';
+          card.innerHTML = `
+            <div>
+              <div class="category-card-top">
+                <div class="category-swatch" style="background:${cat.color}22;color:${cat.color};border:1px solid ${cat.color}44;">
+                  <i data-lucide="folder" style="width:20px;height:20px;"></i>
+                </div>
+                <span class="badge badge-category">${count} ${count === 1 ? 'task' : 'tasks'}</span>
+              </div>
+              <h3>${escapeHTML(cat.name)}</h3>
+              <p>${pct}% of total workspace workload</p>
+            </div>
+            <div class="category-bar">
+              <div class="category-bar-fill" style="width:${pct}%;background:${cat.color};"></div>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+
+        lucide.createIcons({ root: grid });
+      }
+
+      function renderCalendar() {
+        const grid = document.getElementById('calendarDaysGrid');
+        const label = document.getElementById('calendarMonthLabel');
+        const year = state.calendarDate.getFullYear();
+        const month = state.calendarDate.getMonth();
+
+        label.textContent = new Date(year, month, 1).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+
+        const firstDayOfMonth = new Date(year, month, 1).getDay();
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const daysInPrevMonth = new Date(year, month, 0).getDate();
+        const todayStr = new Date().toISOString().split('T')[0];
+
+        grid.innerHTML = '';
+
+        for (let i = firstDayOfMonth - 1; i >= 0; i--) {
+          const dayNum = daysInPrevMonth - i;
+          const cell = document.createElement('div');
+          cell.className = 'calendar-day other-month';
+          cell.innerHTML = `<div class="calendar-day-num"><span>${dayNum}</span></div>`;
+          grid.appendChild(cell);
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+          const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          const dayTasks = state.tasks.filter(t => t.dueDate === dateStr);
+          const isToday = dateStr === todayStr;
+
+          const cell = document.createElement('div');
+          cell.className = `calendar-day ${isToday ? 'today' : ''}`;
+          cell.innerHTML = `<div class="calendar-day-num"><span>${d}</span></div>`;
+
+          dayTasks.forEach(task => {
+            const chip = document.createElement('div');
+            chip.className = `calendar-task-chip ${task.priority === 'high' ? 'high' : ''}`;
+            chip.textContent = task.title;
+            chip.title = `${task.title} (${task.priority})`;
+            chip.addEventListener('click', () => openTaskModal(task));
+            cell.appendChild(chip);
+          });
+
+          grid.appendChild(cell);
+        }
+
+        const totalCells = firstDayOfMonth + daysInMonth;
+        const remainder = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+        for (let i = 1; i <= remainder; i++) {
+          const cell = document.createElement('div');
+          cell.className = 'calendar-day other-month';
+          cell.innerHTML = `<div class="calendar-day-num"><span>${i}</span></div>`;
+          grid.appendChild(cell);
+        }
+      }
+
+      function renderAll() {
+        updateStatistics();
+        syncCategoryDropdowns();
+        renderDashboard();
+        renderMyTasks();
+      }
+
+      function toggleTaskComplete(id) {
+        const task = state.tasks.find(t => t.id === id);
+        if (!task) return;
+        if (task.status === 'completed') {
+          task.status = 'pending';
+          showToast('Task reopened');
+        } else {
+          task.status = 'completed';
+          playCompleteTone();
+          showToast('Task completed!');
+        }
+        saveTasks();
+        renderAll();
+      }
+
+      function deleteTask(id) {
+        state.tasks = state.tasks.filter(t => t.id !== id);
+        saveTasks();
+        renderAll();
+        showToast('Task deleted');
+      }
+
+      function openTaskModal(task = null, presetColumn = null) {
+        const backdrop = document.getElementById('taskModalBackdrop');
+        const modalTitle = document.getElementById('modalTitle');
+        const idInput = document.getElementById('taskIdInput');
+        const titleInput = document.getElementById('taskTitleInput');
+        const descInput = document.getElementById('taskDescInput');
+        const catInput = document.getElementById('taskCategoryInput');
+        const prioInput = document.getElementById('taskPriorityInput');
+        const statusInput = document.getElementById('taskStatusInput');
+        const dateInput = document.getElementById('taskDueDateInput');
+        const titleError = document.getElementById('titleError');
+
+        titleError.classList.remove('visible');
+        syncCategoryDropdowns();
+
+        if (task) {
+          modalTitle.textContent = 'Edit Task';
+          idInput.value = task.id;
+          titleInput.value = task.title;
+          descInput.value = task.description || '';
+          catInput.value = task.category || state.categories[0]?.name || 'Development';
+          prioInput.value = task.priority || 'medium';
+          statusInput.value = task.status || 'pending';
+          dateInput.value = task.dueDate || '';
+        } else {
+          modalTitle.textContent = 'Create New Task';
+          idInput.value = '';
+          titleInput.value = '';
+          descInput.value = '';
+          catInput.value = state.categories[0]?.name || 'Development';
+          prioInput.value = presetColumn === 'high-priority' ? 'high' : state.settings.defaultPriority;
+          statusInput.value = (presetColumn && presetColumn !== 'high-priority') ? presetColumn : 'pending';
+          dateInput.value = getRelativeDate(1);
+        }
+
+        backdrop.classList.add('open');
+        setTimeout(() => titleInput.focus(), 60);
+      }
+
+      function closeTaskModal() {
+        document.getElementById('taskModalBackdrop').classList.remove('open');
+      }
+
+      function closeAllDropdowns() {
+        document.querySelectorAll('.task-dropdown.open').forEach(d => d.classList.remove('open'));
+      }
+
+      function switchSection(sectionName) {
+        document.querySelectorAll('.nav-item').forEach(item => {
+          item.classList.toggle('active', item.dataset.nav === sectionName);
+        });
+        document.querySelectorAll('.view-section').forEach(sec => {
+          sec.classList.toggle('active', sec.id === `view-${sectionName}`);
+        });
+        closeSidebarMobile();
+      }
+
+      function closeSidebarMobile() {
+        document.getElementById('sidebar').classList.remove('open');
+        document.getElementById('sidebarOverlay').classList.remove('open');
+      }
+
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        const themeToggle = document.getElementById('themeToggleCheckbox');
+        if (themeToggle) themeToggle.checked = theme === 'dark';
+      }
+
+      function applyProfileUI() {
+        const initials = state.profile.name
+          .split(' ')
+          .map(p => p[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2) || 'AM';
+
+        document.querySelectorAll('.user-avatar, .profile-avatar-lg').forEach(el => {
+          el.textContent = initials;
+        });
+        document.querySelector('.user-name').textContent = state.profile.name;
+        document.getElementById('profileDisplayName').textContent = state.profile.name;
+        document.getElementById('profileDisplayRole').textContent = state.profile.role;
+        document.getElementById('profileNameInput').value = state.profile.name;
+        document.getElementById('profileEmailInput').value = state.profile.email;
+        document.getElementById('profileRoleInput').value = state.profile.role;
+      }
+
+      function bindEvents() {
+
+        document.querySelectorAll('[data-nav]').forEach(el => {
+          el.addEventListener('click', (e) => {
+            e.preventDefault();
+            switchSection(el.dataset.nav);
+          });
+        });
+
+        document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+          document.getElementById('sidebar').classList.add('open');
+          document.getElementById('sidebarOverlay').classList.add('open');
+        });
+        document.getElementById('sidebarCloseBtn').addEventListener('click', closeSidebarMobile);
+        document.getElementById('sidebarOverlay').addEventListener('click', closeSidebarMobile);
+
+        const globalSearch = document.getElementById('globalSearchInput');
+        globalSearch.addEventListener('input', (e) => {
+          state.filters.search = e.target.value;
+          renderDashboard();
+          renderMyTasks();
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeTaskModal();
+            closeAllDropdowns();
+            document.getElementById('notifPopover').classList.remove('open');
+          }
+          if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+            e.preventDefault();
+            globalSearch.focus();
+          }
+        });
+
+        const notifBtn = document.getElementById('notifBtn');
+        const notifPopover = document.getElementById('notifPopover');
+        notifBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          notifPopover.classList.toggle('open');
+        });
+        document.getElementById('clearNotifBtn').addEventListener('click', () => {
+          document.getElementById('notifDot').style.display = 'none';
+          notifPopover.classList.remove('open');
+          showToast('All notifications marked as read');
+        });
+
+        document.addEventListener('click', () => {
+          closeAllDropdowns();
+          notifPopover.classList.remove('open');
+        });
+
+        document.getElementById('newTaskTopBtn').addEventListener('click', () => openTaskModal());
+        document.getElementById('myTasksAddBtn').addEventListener('click', () => openTaskModal());
+
+        document.querySelectorAll('[data-add-column]').forEach(btn => {
+          btn.addEventListener('click', () => openTaskModal(null, btn.dataset.addColumn));
+        });
+
+        document.getElementById('upgradeBtn').addEventListener('click', () => {
+          showToast('TaskFlow Pro trial activated for Abubakr Mirzaev!');
+        });
+        document.getElementById('profileUpgradeBtn').addEventListener('click', () => {
+          showToast('TaskFlow Pro trial activated for Abubakr Mirzaev!');
+        });
+
+        document.querySelectorAll('#statusFilterTabs .filter-tab').forEach(tab => {
+          tab.addEventListener('click', () => {
+            document.querySelectorAll('#statusFilterTabs .filter-tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            state.filters.status = tab.dataset.status;
+            renderDashboard();
+          });
+        });
+
+        document.getElementById('priorityFilter').addEventListener('change', (e) => {
+          state.filters.priority = e.target.value;
+          renderDashboard();
+        });
+
+        document.getElementById('categoryFilter').addEventListener('change', (e) => {
+          state.filters.category = e.target.value;
+          renderDashboard();
+        });
+
+        document.getElementById('sortFilter').addEventListener('change', (e) => {
+          state.filters.sort = e.target.value;
+          renderDashboard();
+        });
+
+        const gridViewBtn = document.getElementById('gridViewBtn');
+        const listViewBtn = document.getElementById('listViewBtn');
+        gridViewBtn.addEventListener('click', () => {
+          state.filters.viewMode = 'grid';
+          gridViewBtn.classList.add('active');
+          listViewBtn.classList.remove('active');
+          renderDashboard();
+        });
+        listViewBtn.addEventListener('click', () => {
+          state.filters.viewMode = 'list';
+          listViewBtn.classList.add('active');
+          gridViewBtn.classList.remove('active');
+          renderDashboard();
+        });
+
+        document.querySelectorAll('.kanban-column').forEach(col => {
+          col.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            col.classList.add('drag-over');
+          });
+          col.addEventListener('dragleave', () => {
+            col.classList.remove('drag-over');
+          });
+          col.addEventListener('drop', (e) => {
+            e.preventDefault();
+            col.classList.remove('drag-over');
+            if (!state.draggedTaskId) return;
+            const task = state.tasks.find(t => t.id === state.draggedTaskId);
+            if (!task) return;
+            const targetCol = col.dataset.column;
+            if (targetCol === 'high-priority') {
+              task.priority = 'high';
+              if (task.status === 'completed') task.status = 'pending';
+            } else {
+              task.status = targetCol;
+              if (task.priority === 'high' && targetCol !== 'completed') {
+                task.priority = 'medium';
+              }
+            }
+            saveTasks();
+            renderAll();
+            showToast('Task updated');
+          });
+        });
+
+        const backdrop = document.getElementById('taskModalBackdrop');
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) closeTaskModal();
+        });
+        document.getElementById('modalCloseBtn').addEventListener('click', closeTaskModal);
+        document.getElementById('modalCancelBtn').addEventListener('click', closeTaskModal);
+
+        document.getElementById('taskForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const titleVal = document.getElementById('taskTitleInput').value.trim();
+          const titleError = document.getElementById('titleError');
+
+          if (!titleVal) {
+            titleError.classList.add('visible');
+            document.getElementById('taskTitleInput').focus();
+            return;
+          }
+          titleError.classList.remove('visible');
+
+          const existingId = document.getElementById('taskIdInput').value;
+          const payload = {
+            title: titleVal,
+            description: document.getElementById('taskDescInput').value.trim(),
+            category: document.getElementById('taskCategoryInput').value,
+            priority: document.getElementById('taskPriorityInput').value,
+            status: document.getElementById('taskStatusInput').value,
+            dueDate: document.getElementById('taskDueDateInput').value
+          };
+
+          if (existingId) {
+            const idx = state.tasks.findIndex(t => t.id === existingId);
+            if (idx !== -1) {
+              state.tasks[idx] = { ...state.tasks[idx], ...payload };
+              showToast('Task updated successfully');
+            }
+          } else {
+            state.tasks.unshift({
+              id: 't-' + Date.now(),
+              ...payload,
+              createdAt: Date.now()
+            });
+            showToast('New task created');
+          }
+
+          saveTasks();
+          renderAll();
+          closeTaskModal();
+        });
+
+        document.getElementById('myTasksSearch').addEventListener('input', (e) => {
+          state.myTasksFilters.search = e.target.value;
+          renderMyTasks();
+        });
+        document.getElementById('myTasksStatusFilter').addEventListener('change', (e) => {
+          state.myTasksFilters.status = e.target.value;
+          renderMyTasks();
+        });
+        document.getElementById('myTasksPriorityFilter').addEventListener('change', (e) => {
+          state.myTasksFilters.priority = e.target.value;
+          renderMyTasks();
+        });
+        document.getElementById('myTasksSort').addEventListener('change', (e) => {
+          state.myTasksFilters.sort = e.target.value;
+          renderMyTasks();
+        });
+
+        document.getElementById('addCategoryForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const nameInput = document.getElementById('newCategoryName');
+          const colorInput = document.getElementById('newCategoryColor');
+          const name = nameInput.value.trim();
+          if (!name) return;
+
+          if (state.categories.some(c => c.name.toLowerCase() === name.toLowerCase())) {
+            showToast('Category already exists');
+            return;
+          }
+
+          state.categories.push({
+            id: 'cat-' + Date.now(),
+            name,
+            color: colorInput.value
+          });
+          nameInput.value = '';
+          saveCategories();
+          renderAll();
+          showToast(`Category "${name}" added`);
+        });
+
+        document.getElementById('prevMonthBtn').addEventListener('click', () => {
+          state.calendarDate.setMonth(state.calendarDate.getMonth() - 1);
+          renderCalendar();
+        });
+        document.getElementById('nextMonthBtn').addEventListener('click', () => {
+          state.calendarDate.setMonth(state.calendarDate.getMonth() + 1);
+          renderCalendar();
+        });
+        document.getElementById('todayMonthBtn').addEventListener('click', () => {
+          state.calendarDate = new Date();
+          renderCalendar();
+        });
+
+        document.getElementById('themeToggleCheckbox').addEventListener('change', (e) => {
+          state.settings.theme = e.target.checked ? 'dark' : 'light';
+          applyTheme(state.settings.theme);
+          saveSettings();
+          showToast(`Switched to ${state.settings.theme} mode`);
+        });
+
+        document.getElementById('defaultPrioritySelect').addEventListener('change', (e) => {
+          state.settings.defaultPriority = e.target.value;
+          saveSettings();
+          showToast('Default priority saved');
+        });
+
+        document.getElementById('notifPrefCheckbox').addEventListener('change', (e) => {
+          state.settings.notifications = e.target.checked;
+          saveSettings();
+        });
+
+        document.getElementById('soundPrefCheckbox').addEventListener('change', (e) => {
+          state.settings.sound = e.target.checked;
+          saveSettings();
+          if (e.target.checked) playCompleteTone();
+        });
+
+        document.getElementById('clearCompletedBtn').addEventListener('click', () => {
+          const before = state.tasks.length;
+          state.tasks = state.tasks.filter(t => t.status !== 'completed');
+          const removed = before - state.tasks.length;
+          saveTasks();
+          renderAll();
+          showToast(removed > 0 ? `Cleared ${removed} completed tasks` : 'No completed tasks to clear');
+        });
+
+        document.getElementById('profileForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('profileNameInput').value.trim();
+          const email = document.getElementById('profileEmailInput').value.trim();
+          const role = document.getElementById('profileRoleInput').value.trim();
+          if (!name || !email) return;
+
+          state.profile = { name, email, role };
+          saveProfile();
+          applyProfileUI();
+          showToast('Profile updated');
+        });
+      }
+
+      function init() {
+        loadState();
+        applyTheme(state.settings.theme);
+        applyProfileUI();
+        bindEvents();
+        renderAll();
+        lucide.createIcons();
+
+
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
